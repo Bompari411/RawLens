@@ -181,14 +181,17 @@ highp vec3 s10e_micro_contrast(highp vec3 centerAcescg, highp ivec2 p) {
 
 // S10e Signature subtle color finish (Zeiss Precision + Leica/Natural blend).
 // Applied only when no custom .cube Photo LUT is active so imported LUTs stay pure.
+// Pure polynomial curves (no pow(0.0, x)) to avoid Mali-G76 NaN on dark pixels.
 highp vec3 s10e_signature_grade(highp vec3 sdr) {
     // Gentle photographic S-curve around neutral midtones (0.48)
     highp vec3 c = clamp(sdr + 0.09 * (sdr - vec3(0.48)) * sdr * (vec3(1.0) - sdr) * 4.0, 0.0, 1.0);
     // Subtle restrained saturation (0.96) + crisp cool shadow anchor + clean neutral whites
     highp float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = vec3(y) + 0.96 * (c - vec3(y));
-    highp float sw = pow(clamp(1.0 - y * 1.4, 0.0, 1.0), 1.8);
-    highp float hw = pow(clamp((y - 0.5) / 0.5, 0.0, 1.0), 1.5);
+    highp float s = clamp(1.0 - y * 1.4, 0.0, 1.0);
+    highp float h = clamp((y - 0.5) * 2.0, 0.0, 1.0);
+    highp float sw = s * s;
+    highp float hw = h * h;
     c += sw * vec3(-0.004, -0.001, 0.005) + hw * vec3(0.002, 0.001, -0.001);
     return clamp(c, 0.0, 1.0);
 }

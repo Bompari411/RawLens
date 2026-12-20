@@ -138,7 +138,7 @@ data class AdaptiveExposureTuning(
             maxLiftEv: Double = SceneExposureModel.EV_MAX
         ): AdaptiveExposureTuning {
             val resolved = settings.resolvedForPlatform()
-            val baseMiddleGrey = if (isGalaxyS10e()) 0.135 else 0.18
+            val baseMiddleGrey = if (isGalaxyS10e()) 0.115 else 0.18
             return AdaptiveExposureTuning(
                 centerWeight = resolved.centerWeight,
                 skyProtection = resolved.highlightSoftHeadroom.toDouble(),
