@@ -157,20 +157,61 @@ highp vec3 srgb_oetf(highp vec3 linear) {
     return mix(hi, lo, low);
 }
 
-// S10e Signature subtle color finish (Zeiss Precision + Leica/Natural blend).
-// Applied only when no custom .cube Photo LUT is active so imported LUTs stay pure.
-// Pure polynomial curves (no pow(0.0, x)) to avoid Mali-G76 NaN on dark pixels.
-highp vec3 s10e_signature_grade(highp vec3 sdr) {
-    // Gentle photographic S-curve around neutral midtones (0.48)
-    highp vec3 c = clamp(sdr + 0.08 * (sdr - vec3(0.48)) * sdr * (vec3(1.0) - sdr) * 4.0, 0.0, 1.0);
-    // Exact midpoint saturation (0.91 -> lands right at ~0.22 Zeiss/Leica target) + clean neutral whites
+// Exact 1:1 port of our calibrated S10e filmic_tonemap() from s10e_raw_lab.py.
+// Luminance-ratio Reinhard-extended tone mapping preserves true chromaticity
+// (rich orange & crisp blue without AgX_INSET pastelization) and gently rolls
+// off only extreme clipped highlights above 0.75. Zero pow(0.0) calls.
+highp vec3 s10e_filmic_tonemap(highp vec3 lin) {
+    highp vec3 c = max(lin, vec3(0.0));
     highp float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = vec3(y) + 0.91 * (c - vec3(y));
+    // white_pt = 1.9 -> white_pt^2 = 3.61
+    highp float y_tm = (y * (1.0 + y * 0.2770083)) / (1.0 + y);
+    highp vec3 outLin = c * (y_tm / max(y, 1e-6));
+    highp float hl_w = clamp((y_tm - 0.75) * 4.0, 0.0, 1.0);
+    outLin = mix(outLin, vec3(y_tm), 0.25 * hl_w);
+    return clamp(outLin, 0.0, 1.0);
+}
+
+// Smooth cosine hue window in [0, 1] centered at `center` degrees (no pow).
+highp float s10e_hue_win(highp float hue, highp float center, highp float width) {
+    highp float diff = abs(mod(hue - center + 180.0, 360.0) - 180.0);
+    highp float w = clamp(1.0 - diff / width, 0.0, 1.0);
+    return 0.5 - 0.5 * cos(3.14159265 * w);
+}
+
+// Exact Zeiss Precision + Leica/Natural hybrid color finish (matches 06_Zeiss_Precision
+// blended with 04_Leica_Summicron & 03_Stack6_RL_Natural). Zero pow(0.0) calls!
+highp vec3 s10e_signature_grade(highp vec3 sdr) {
+    // 1. Photographic midtone contrast matching filmic_tonemap(contrast=1.13)
+    highp vec3 c = clamp(
+        vec3(0.48) + (sdr - vec3(0.48)) * 1.13 + vec3(0.0052) * sin(6.2831853 * sdr),
+        0.0, 1.0
+    );
+    // 2. Smooth S-curve (strength=0.11, pivot=0.475) for rich velvety depth
+    c = clamp(c + 0.11 * (c - vec3(0.475)) * c * (vec3(1.0) - c) * 4.0, 0.0, 1.0);
+    // 3. Hue-selective saturation (Zeiss crisp blue, disciplined greens, natural skin/warm)
+    highp float mx = max(c.r, max(c.g, c.b));
+    highp float mn = min(c.r, min(c.g, c.b));
+    highp float d = mx - mn;
+    highp float sat = mx > 1e-5 ? d / mx : 0.0;
+    highp float hue = 0.0;
+    if (d > 1e-5) {
+        if (mx == c.r)      hue = mod((c.g - c.b) / d, 6.0) * 60.0;
+        else if (mx == c.g) hue = (((c.b - c.r) / d) + 2.0) * 60.0;
+        else                hue = (((c.r - c.g) / d) + 4.0) * 60.0;
+    }
+    highp float gate = clamp(sat * 3.0, 0.0, 1.0);
+    highp float satMult = 0.95
+        + 0.06 * s10e_hue_win(hue, 215.0, 45.0) * gate
+        + 0.04 * s10e_hue_win(hue,   5.0, 35.0) * gate
+        - 0.07 * s10e_hue_win(hue, 120.0, 45.0) * gate
+        - 0.04 * s10e_hue_win(hue,  40.0, 35.0) * gate;
+    highp float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = vec3(y) + satMult * (c - vec3(y));
+    // 4. Subtle Zeiss/Leica cool-neutral shadow anchor + clean neutral whites (no pow)
     highp float s = clamp(1.0 - y * 1.4, 0.0, 1.0);
-    highp float h = clamp((y - 0.5) * 2.0, 0.0, 1.0);
-    highp float sw = s * s;
-    highp float hw = h * h;
-    c += sw * vec3(-0.004, -0.001, 0.005) + hw * vec3(0.002, 0.001, -0.001);
+    highp float h = clamp((y - 0.45) * 1.818, 0.0, 1.0);
+    c += (s * s) * vec3(-0.005, -0.001, 0.006) + (h * h) * vec3(0.002, 0.001, 0.001);
     return clamp(c, 0.0, 1.0);
 }
 
@@ -275,7 +316,7 @@ void main() {
             sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(scenePixel + ivec2(  8,  -8), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
             sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(scenePixel + ivec2( -8,  -8), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
             highp float detail = clamp(log2(cy) - (sumLog * 0.125), -0.45, 0.45);
-            sceneAcescg *= exp2(detail * 0.24 * w);
+            sceneAcescg *= exp2(detail * 0.28 * w);
         }
     }
     ivec2 gainPixel = pixel;
@@ -287,7 +328,7 @@ void main() {
     if (u_basic == 3) outputLinear = aces2_output(tl_aces_pre(balancedAcescg), u_display_p3);
     else if (u_basic == 4) outputLinear = odrt(balancedRec2020, u_display_p3);
     else if (u_basic == 2) outputLinear = outputMatrix * dt_sigmoid(balancedRec2020);
-    else outputLinear = compress_output_gamut(outputMatrix * agx_base(balancedAcescg));
+    else outputLinear = s10e_filmic_tonemap(outputMatrix * balancedRec2020);
 
     highp vec3 baseLinear = clamp(outputLinear, 0.0, 1.0);
     highp vec3 sdr = srgb_oetf(baseLinear);

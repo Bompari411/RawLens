@@ -175,7 +175,7 @@ data class MfsrSettings(
         const val KEY_RT_SHARPEN = "mfsr_rt_sharpen"
         const val KEY_EXPERIMENTAL_TWO_BAND = "mfsr_experimental_two_band"
         fun fromPreferences(values: Map<String, *>): MfsrSettings = MfsrSettings(
-            enabled = values[KEY_ENABLED] as? Boolean ?: false,
+            enabled = values[KEY_ENABLED] as? Boolean ?: true,
             keepSourceBurst = values["mfsr_keep_source_burst"] as? Boolean ?: false,
             s3 = values["mfsr_s3"] as? Boolean ?: true,
             learnedNoise = values["mfsr_learned_noise"] as? Boolean ?: true,
@@ -185,7 +185,7 @@ data class MfsrSettings(
             kernelNet = values["mfsr_kernelnet"] as? Boolean ?: true,
             halideAlign = values["mfsr_halide_align"] as? Boolean ?: false,
             rexturation = values["mfsr_rexturation"] as? Boolean ?: true,
-            rtSharpen = values[KEY_RT_SHARPEN] as? Boolean ?: false,
+            rtSharpen = values[KEY_RT_SHARPEN] as? Boolean ?: true,
             twoBand = values[KEY_EXPERIMENTAL_TWO_BAND] as? Boolean ?: false,
             engine = MfsrEngine.entries.firstOrNull { it.name == values["mfsr_engine"] } ?: MfsrEngine.MFSR,
             lkrDctPrior = false,   // legacy DCT switches removed 2026-12-06: the learned path always runs; stored values ignored

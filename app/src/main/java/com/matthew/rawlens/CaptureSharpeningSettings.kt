@@ -10,8 +10,8 @@ enum class CaptureSharpeningLevel(val label: String, val iterations: Int) {
 
 /** Frozen with the capture; native auto radius/contrast and iteration limit match RAWR. */
 data class CaptureSharpeningSettings(
-    val enabled: Boolean = false,
-    val level: CaptureSharpeningLevel = CaptureSharpeningLevel.Low
+    val enabled: Boolean = true,
+    val level: CaptureSharpeningLevel = CaptureSharpeningLevel.Sharp
 ) {
     companion object {
         const val ENABLED_KEY = "photo_capture_sharpening_enabled"
@@ -31,10 +31,10 @@ data class CaptureSharpeningSettings(
         }
 
         fun read(prefs: SharedPreferences) = CaptureSharpeningSettings(
-            prefs.getBoolean(ENABLED_KEY, false),
+            prefs.getBoolean(ENABLED_KEY, true),
             CaptureSharpeningLevel.entries.firstOrNull {
                 it.name == prefs.getString(LEVEL_KEY, null)
-            } ?: CaptureSharpeningLevel.Low
+            } ?: CaptureSharpeningLevel.Sharp
         )
     }
 }
