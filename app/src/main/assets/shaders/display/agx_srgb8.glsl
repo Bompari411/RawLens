@@ -328,6 +328,7 @@ void main() {
     if (u_basic == 3) outputLinear = aces2_output(tl_aces_pre(balancedAcescg), u_display_p3);
     else if (u_basic == 4) outputLinear = odrt(balancedRec2020, u_display_p3);
     else if (u_basic == 2) outputLinear = outputMatrix * dt_sigmoid(balancedRec2020);
+    else if (u_basic == 99) outputLinear = compress_output_gamut(outputMatrix * agx_base(balancedAcescg));
     else outputLinear = s10e_filmic_tonemap(outputMatrix * balancedRec2020);
 
     highp vec3 baseLinear = clamp(outputLinear, 0.0, 1.0);
