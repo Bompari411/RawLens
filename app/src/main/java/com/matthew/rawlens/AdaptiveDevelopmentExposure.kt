@@ -125,6 +125,12 @@ data class AdaptiveExposureTuning(
         const val SKY_PROTECTION_MIN = 0.6
         const val SKY_PROTECTION_MAX = 1.0
 
+        private fun isGalaxyS10e(): Boolean {
+            val model = runCatching { android.os.Build.MODEL }.getOrNull().orEmpty()
+            val device = runCatching { android.os.Build.DEVICE }.getOrNull().orEmpty()
+            return model.contains("SM-G970", ignoreCase = true) || device.contains("beyond0", ignoreCase = true)
+        }
+
         fun fromOutputSettings(
             settings: JpegOutputSettings,
             focus: Pair<Float, Float>? = null,
@@ -132,6 +138,7 @@ data class AdaptiveExposureTuning(
             maxLiftEv: Double = SceneExposureModel.EV_MAX
         ): AdaptiveExposureTuning {
             val resolved = settings.resolvedForPlatform()
+            val baseMiddleGrey = if (isGalaxyS10e()) 0.135 else 0.18
             return AdaptiveExposureTuning(
                 centerWeight = resolved.centerWeight,
                 skyProtection = resolved.highlightSoftHeadroom.toDouble(),
@@ -141,9 +148,9 @@ data class AdaptiveExposureTuning(
                 maxLiftEv = maxLiftEv,
                 focusX = focus?.first,
                 focusY = focus?.second,
-                middleGreyTarget = if (resolved.activeDLighting == ActiveDLighting.OFF) 0.18 else
+                middleGreyTarget = if (resolved.activeDLighting == ActiveDLighting.OFF) baseMiddleGrey else
                     AgxDisplayTransform.invertScopeCurve(
-                        AgxDisplayTransform.scopeCurve(0.18f, resolved.copy(activeDLighting = ActiveDLighting.OFF)),
+                        AgxDisplayTransform.scopeCurve(baseMiddleGrey.toFloat(), resolved.copy(activeDLighting = ActiveDLighting.OFF)),
                         resolved
                     ).toDouble()
             ).bounded()

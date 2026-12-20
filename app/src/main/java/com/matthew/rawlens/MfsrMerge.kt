@@ -299,7 +299,15 @@ internal object MfsrMerge {
             else -> return null
         }
         if (noise.any { !it.isFinite() } || (0 until noise.size / 2).any { noise[2 * it] <= 0.0 }) return null
-        return DoubleArray(4) { noise[2 * sensorCell[it]] } to DoubleArray(4) { noise[2 * sensorCell[it] + 1] }
+        val isS10e = runCatching {
+            val m = android.os.Build.MODEL.orEmpty()
+            val d = android.os.Build.DEVICE.orEmpty()
+            m.contains("SM-G970", ignoreCase = true) || d.contains("beyond0", ignoreCase = true)
+        }.getOrDefault(false)
+        val alphaScale = if (isS10e) 0.84 else 1.0
+        val betaFloor = if (isS10e) 1.05e-5 else 0.0
+        return DoubleArray(4) { noise[2 * sensorCell[it]] * alphaScale } to
+            DoubleArray(4) { maxOf(noise[2 * sensorCell[it] + 1], betaFloor) }
     }
 
     /**

@@ -157,6 +157,42 @@ highp vec3 srgb_oetf(highp vec3 linear) {
     return mix(hi, lo, low);
 }
 
+// S10e optical micro-contrast (Laplacian clarity in scene-linear log2 luma).
+// Fast 8-tap circular Gaussian ring directly on img_scene: zero extra render pass,
+// zero hue shift, smooth shadow/highlight guard prevents halos and black crush.
+highp vec3 s10e_micro_contrast(highp vec3 centerAcescg, highp ivec2 p) {
+    const highp vec3 ACES_Y = vec3(0.2722287, 0.6740818, 0.0536895);
+    highp float cy = max(dot(max(centerAcescg, vec3(0.0)), ACES_Y), 1e-5);
+    highp float w = smoothstep(0.015, 0.08, cy) * (1.0 - smoothstep(0.65, 1.35, cy));
+    if (w <= 0.001) return centerAcescg;
+    highp ivec2 mx = u_size - ivec2(1);
+    highp float sumLog = 0.0;
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2( 12,   0), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2(-12,   0), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2(  0,  12), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2(  0, -12), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2(  8,   8), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2( -8,   8), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2(  8,  -8), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    sumLog += log2(max(dot(max(imageLoad(img_scene, clamp(p + ivec2( -8,  -8), ivec2(0), mx)).rgb, vec3(0.0)), ACES_Y), 1e-5));
+    highp float detail = clamp(log2(cy) - (sumLog * 0.125), -0.45, 0.45);
+    return centerAcescg * exp2(detail * 0.24 * w);
+}
+
+// S10e Signature subtle color finish (Zeiss Precision + Leica/Natural blend).
+// Applied only when no custom .cube Photo LUT is active so imported LUTs stay pure.
+highp vec3 s10e_signature_grade(highp vec3 sdr) {
+    // Gentle photographic S-curve around neutral midtones (0.48)
+    highp vec3 c = clamp(sdr + 0.09 * (sdr - vec3(0.48)) * sdr * (vec3(1.0) - sdr) * 4.0, 0.0, 1.0);
+    // Subtle restrained saturation (0.96) + crisp cool shadow anchor + clean neutral whites
+    highp float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = vec3(y) + 0.96 * (c - vec3(y));
+    highp float sw = pow(clamp(1.0 - y * 1.4, 0.0, 1.0), 1.8);
+    highp float hw = pow(clamp((y - 0.5) / 0.5, 0.0, 1.0), 1.5);
+    c += sw * vec3(-0.004, -0.001, 0.005) + hw * vec3(0.002, 0.001, -0.001);
+    return clamp(c, 0.0, 1.0);
+}
+
 // SIGMOID_FUNCTIONS
 
 // sRGB EOTF (decode after the photo cube).
@@ -239,7 +275,9 @@ void main() {
                 sum += imageLoad(img_scene, min(pixel * 4 + ivec2(dx, dy), u_size - ivec2(1))).rgb;
         sceneSample.rgb = sum * (1.0 / 16.0);
     }
-    highp vec3 sceneAcescg = sceneSample.rgb;
+    highp vec3 sceneAcescg = EFFECTIVE_GAINMAP_ONLY == 0
+        ? s10e_micro_contrast(sceneSample.rgb, scenePixel)
+        : sceneSample.rgb;
     ivec2 gainPixel = pixel;
     bool writeGain = EFFECTIVE_WRITE_GAINMAP != 0 && EFFECTIVE_GAINMAP_ONLY != 0;
     highp vec3 balancedAcescg = camera_tone_balance(sceneAcescg);
@@ -253,7 +291,7 @@ void main() {
 
     highp vec3 baseLinear = clamp(outputLinear, 0.0, 1.0);
     highp vec3 sdr = srgb_oetf(baseLinear);
-    highp vec3 encoded = photoCube(sdr);
+    highp vec3 encoded = u_photoCubeEnabled ? photoCube(sdr) : s10e_signature_grade(sdr);
     #ifdef RAWLENS_JXL
     if (EFFECTIVE_HDR_PQ != 0) {
         highp vec3 graded = u_photoCubeEnabled

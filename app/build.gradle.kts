@@ -242,7 +242,11 @@ android {
         // ~18MB per extra ABI, and the x86 libjpeg-turbo SIMD build
         // needs nasm, which dev machines often lack.)
         ndk {
-            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+            if (project.hasProperty("s10eStandalone")) {
+                abiFilters.add("arm64-v8a")
+            } else {
+                abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+            }
         }
         externalNativeBuild {
             cmake {
@@ -320,7 +324,7 @@ android {
     // universal APK, and fdroidserver rejects more than one.
     splits {
         abi {
-            isEnable = !isFdroidBuild
+            isEnable = !isFdroidBuild && !project.hasProperty("s10eStandalone")
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = true
@@ -366,6 +370,9 @@ android {
             } else if (project.hasProperty("lapisStandalone")) {
                 applicationIdSuffix = ".redmi"
                 manifestPlaceholders["appLabel"] = "RawLens Redmi"
+            } else if (project.hasProperty("s10eStandalone")) {
+                applicationIdSuffix = ".s10e"
+                manifestPlaceholders["appLabel"] = "RawLens S10e"
             }
             // R8 for every release (GitHub and F-Droid ship the same code):
             // dex 9.8 -> 1.4 MB. JNI entry points and layout-inflated views

@@ -4488,7 +4488,7 @@ class MainActivity : Activity() {
         activeDLighting = ActiveDLighting.fromName(lensPreferences().getString(ActiveDLighting.PREFERENCE_KEY, null)),
         ultraHdr = lensPreferences().getBoolean(KEY_JPEG_ULTRA_HDR, false),
         displayP3 = lensPreferences().getBoolean(KEY_JPEG_DISPLAY_P3, false),
-        jpegQuality = lensPreferences().getInt(KEY_JPEG_QUALITY, 100),
+        jpegQuality = lensPreferences().getInt(KEY_JPEG_QUALITY, 95),
         chromaSubsampling = JpegChromaSubsampling.fromPreference(
             lensPreferences().getString(KEY_JPEG_CHROMA_SUBSAMPLING, null)
         ),
@@ -4496,14 +4496,14 @@ class MainActivity : Activity() {
             lensPreferences().getString(KEY_JPEG_DEMOSAIC, null)
         ),
         chromaCleanup = ChromaCleanup.read(lensPreferences()),
-        toneMapper = PhotoToneMapper.fromPreference(lensPreferences().getString(PhotoToneMapper.PREFERENCE_KEY, null)),
+        toneMapper = PhotoToneMapper.fromPreference(lensPreferences().getString(PhotoToneMapper.PREFERENCE_KEY, PhotoToneMapper.AGX.name)),
         agxPurityBoost = lensPreferences().getFloat(KEY_JPEG_AGX_PURITY, 1f),
         agxLook = AgxLook.fromPreference(lensPreferences().getString(AgxLook.PREFERENCE_KEY, null)),
-        agxContrast = lensPreferences().getFloat(KEY_JPEG_AGX_CONTRAST, 1f),
+        agxContrast = lensPreferences().getFloat(KEY_JPEG_AGX_CONTRAST, 1.15f),
         agxSaturation = lensPreferences().getFloat(KEY_JPEG_AGX_SATURATION, 1f),
         agxHuePreservation = lensPreferences().getFloat(KEY_JPEG_AGX_HUE, 0f),
-        agxShadowEv = lensPreferences().getFloat(KEY_JPEG_AGX_SHADOW_EV, 10f),
-        agxHighlightEv = lensPreferences().getFloat(KEY_JPEG_AGX_HIGHLIGHT_EV, 6.5f),
+        agxShadowEv = lensPreferences().getFloat(KEY_JPEG_AGX_SHADOW_EV, 7.5f),
+        agxHighlightEv = lensPreferences().getFloat(KEY_JPEG_AGX_HIGHLIGHT_EV, 4.5f),
         agxGamutCompression = lensPreferences().getFloat(KEY_JPEG_AGX_GAMUT, 0f),
         adaptiveExposureAuto = lensPreferences().getBoolean(KEY_JPEG_ADAPTIVE_EXPOSURE, true),
         highlightSoftHeadroom = lensPreferences().getFloat(KEY_JPEG_SKY_PROTECTION, 0.85f),
@@ -4526,8 +4526,8 @@ class MainActivity : Activity() {
     internal fun jxlOutputSettings(): JxlOutputSettings = JxlOutputSettings.fromPreferences(
         bitDepthName = lensPreferences().getString(KEY_JXL_BIT_DEPTH, null),
         pixelTypeName = lensPreferences().getString(KEY_JXL_PIXEL_TYPE, null),
-        quality = lensPreferences().getInt(KEY_JXL_QUALITY, 100),
-        effort = lensPreferences().getInt(KEY_JXL_EFFORT, 7),
+        quality = lensPreferences().getInt(KEY_JXL_QUALITY, 90),
+        effort = lensPreferences().getInt(KEY_JXL_EFFORT, 5),
         decodingSpeed = lensPreferences().getInt(KEY_JXL_DECODING_SPEED, 0),
         displayP3 = lensPreferences().getBoolean(KEY_JXL_DISPLAY_P3, false),
         hdrTransferName = lensPreferences().getString(KEY_JXL_HDR_TRANSFER, null)
