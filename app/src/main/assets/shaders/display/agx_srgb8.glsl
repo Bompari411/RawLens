@@ -162,10 +162,10 @@ highp vec3 srgb_oetf(highp vec3 linear) {
 // Pure polynomial curves (no pow(0.0, x)) to avoid Mali-G76 NaN on dark pixels.
 highp vec3 s10e_signature_grade(highp vec3 sdr) {
     // Gentle photographic S-curve around neutral midtones (0.48)
-    highp vec3 c = clamp(sdr + 0.09 * (sdr - vec3(0.48)) * sdr * (vec3(1.0) - sdr) * 4.0, 0.0, 1.0);
-    // Subtle restrained saturation (0.96) + crisp cool shadow anchor + clean neutral whites
+    highp vec3 c = clamp(sdr + 0.07 * (sdr - vec3(0.48)) * sdr * (vec3(1.0) - sdr) * 4.0, 0.0, 1.0);
+    // Calm realistic saturation (0.84 -> matches ~0.21 Zeiss/Natural target) + clean neutral whites
     highp float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = vec3(y) + 0.96 * (c - vec3(y));
+    c = vec3(y) + 0.84 * (c - vec3(y));
     highp float s = clamp(1.0 - y * 1.4, 0.0, 1.0);
     highp float h = clamp((y - 0.5) * 2.0, 0.0, 1.0);
     highp float sw = s * s;

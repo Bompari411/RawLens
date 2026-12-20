@@ -4499,7 +4499,7 @@ class MainActivity : Activity() {
         toneMapper = PhotoToneMapper.fromPreference(lensPreferences().getString(PhotoToneMapper.PREFERENCE_KEY, PhotoToneMapper.AGX.name)),
         agxPurityBoost = lensPreferences().getFloat(KEY_JPEG_AGX_PURITY, 1f),
         agxLook = AgxLook.fromPreference(lensPreferences().getString(AgxLook.PREFERENCE_KEY, null)),
-        agxContrast = lensPreferences().getFloat(KEY_JPEG_AGX_CONTRAST, 1.15f),
+        agxContrast = lensPreferences().getFloat(KEY_JPEG_AGX_CONTRAST, 1.08f),
         agxSaturation = lensPreferences().getFloat(KEY_JPEG_AGX_SATURATION, 1f),
         agxHuePreservation = lensPreferences().getFloat(KEY_JPEG_AGX_HUE, 0f),
         agxShadowEv = lensPreferences().getFloat(KEY_JPEG_AGX_SHADOW_EV, 7.5f),
